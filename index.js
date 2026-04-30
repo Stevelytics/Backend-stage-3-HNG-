@@ -78,15 +78,16 @@ app.get('/auth/github/callback', async (req, res) => {
         const existingUser = await dbGet(`SELECT * FROM users WHERE github_id = ?`, [String(githubUser.id)]);
         const now = new Date().toISOString();
         let userId;
-        let role = 'analyst'; // Default role from the TRD
+        
+        // 👑 THE UPGRADE: If the GitHub user is you, make them an admin!
+        let role = githubUser.login === 'Stevelytics' ? 'admin' : 'analyst'; 
 
         if (existingUser) {
             userId = existingUser.id;
-            role = existingUser.role; // Keep their existing role
-            await dbRun(`UPDATE users SET last_login_at = ?, username = ?, avatar_url = ? WHERE id = ?`, 
-                [now, githubUser.login, githubUser.avatar_url, userId]);
+            // We added 'role = ?' here so it updates your existing DB row to admin
+            await dbRun(`UPDATE users SET last_login_at = ?, username = ?, avatar_url = ?, role = ? WHERE id = ?`, 
+                [now, githubUser.login, githubUser.avatar_url, role, userId]);
         } else {
-            // It's a new user!
             userId = uuidv7();
             await dbRun(
                 `INSERT INTO users (id, github_id, username, email, avatar_url, role, is_active, last_login_at, created_at) 
